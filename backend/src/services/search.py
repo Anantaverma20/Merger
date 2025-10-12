@@ -58,7 +58,17 @@ async def web_search(query: str) -> TavilySearchToolOutput:
 async def find_official_website(brand_name: str) -> Optional[str]:
     """
     Uses Gemini to find the most likely official website for a given brand name.
+    Validates input to prevent wasted API calls.
     """
+    # Validate input - reject invalid/undefined values
+    if not brand_name or not brand_name.strip():
+        logger.debug("Empty brand name provided to find_official_website")
+        return None
+    
+    if brand_name.lower() in ['undefined', 'null', 'none', 'n/a']:
+        logger.debug(f"Invalid brand name '{brand_name}' provided to find_official_website")
+        return None
+    
     if not settings.GEMINI_API_KEY:
         logger.warning("Gemini API key is not set. Skipping website search.")
         return None

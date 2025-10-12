@@ -26,9 +26,9 @@ async def lifespan(app: FastAPI):
         # pool may contain stale connections with invalid prepared statement
         # caches. Disposing the pool forces new, clean connections to be made.
         if settings.ENVIRONMENT == "development":
-            logger.warning("DEV MODE: Disposing connection pool to clear caches after schema rebuild.")
+            if settings.DEBUG:
+                logger.info("DEV MODE: Refreshing connection pool")
             await postgres_db.engine.dispose()
-            logger.info("Connection pool disposed successfully.")
 
     except Exception as e:
         logger.critical(f"Database connection failed: {e}")

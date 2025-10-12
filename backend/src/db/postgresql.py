@@ -53,9 +53,8 @@ class PostgresDatabase:
         if settings.ENVIRONMENT == "development":
             # The value 0 disables the cache.
             connect_args["statement_cache_size"] = 0
-            logger.warning(
-                "DEV MODE: Disabling prepared statement cache to prevent schema change errors."
-            )
+            if settings.DEBUG:
+                logger.info("DEV MODE: Prepared statement cache disabled for hot-reload compatibility")
 
         self.pool_size = settings.POSTGRES_POOL_SIZE
         self.max_overflow = settings.POSTGRES_MAX_OVERFLOW
@@ -99,7 +98,8 @@ class PostgresDatabase:
                     
                     # CORE FIX: In a dev environment, ensure schema is always up-to-date.
                     if settings.ENVIRONMENT == "development":
-                        logger.warning("DEV MODE: Dropping and recreating tables for schema sync.")
+                        if settings.DEBUG:
+                            logger.info("DEV MODE: Refreshing database schema")
                         await conn.run_sync(SQLModel.metadata.drop_all)
 
                     # Create all tables. This is idempotent and will not

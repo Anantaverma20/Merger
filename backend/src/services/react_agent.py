@@ -89,15 +89,49 @@ QLOO_ENTITY_TYPE_LIST = [
 
 async def _find_qloo_id(client: httpx.AsyncClient, entity_name: str) -> Optional[str]:
     """
-    Correctly uses the /search endpoint to find a Qloo entity ID by searching
-    across supported types individually until a match is found.
+    Searches for a Qloo entity ID by name, trying multiple entity types.
+    Returns the first matching ID found, or None if no match is found.
+    Includes robust error handling for DNS failures and network issues.
     """
+    entity_types = [
+        "urn:entity:brand",
+        "urn:entity:person",
+        "urn:entity:artist",
+        "urn:entity:movie",
+        "urn:entity:tv_show",
+        "urn:entity:book",
+        "urn:entity:podcast",
+        "urn:entity:place",
+        "urn:entity:destination"
+    ]
     headers = {"x-api-key": settings.QLOO_API_KEY}
     
-    for entity_type in QLOO_ENTITY_TYPE_LIST:
-        params = {"query": entity_name, "types": entity_type}
+    # Track if we've had any network errors
+    network_error_count = 0
+    max_network_errors = 3  # Stop trying after 3 consecutive network failures
+    
+    for entity_type in entity_types:
+        # Stop if we've had too many network errors
+        if network_error_count >= max_network_errors:
+            logger.warning(f"Too many network errors for '{entity_name}', skipping remaining types")
+            break
+            
+        params = {
+            "query": entity_name,
+            "type": entity_type,
+            "take": 1
+        }
+        
         try:
-            resp = await client.get(f"{QLOO_HACKATHON_BASE_URL}/search", params=params, headers=headers, timeout=10.0)
+            resp = await client.get(
+                f"{QLOO_HACKATHON_BASE_URL}/search", 
+                params=params, 
+                headers=headers, 
+                timeout=10.0
+            )
+            
+            # Reset network error count on successful connection
+            network_error_count = 0
             
             if resp.status_code == 200:
                 data = resp.json()
@@ -111,11 +145,27 @@ async def _find_qloo_id(client: httpx.AsyncClient, entity_name: str) -> Optional
                 logger.warning(f"Rate limited by Qloo /search for type {entity_type}. Waiting...")
                 await asyncio.sleep(2)
         
+        except (httpx.ConnectError, httpx.ConnectTimeout, OSError) as e:
+            # DNS resolution failures, connection errors
+            network_error_count += 1
+            if network_error_count == 1:  # Only log once to reduce noise
+                logger.warning(f"Network connectivity issue with Qloo API for '{entity_name}': {type(e).__name__}")
+            continue
+            
+        except httpx.TimeoutException:
+            # Timeout - less severe, just skip this type
+            logger.debug(f"Qloo search timeout for '{entity_name}' type {entity_type}")
+            continue
+            
         except Exception as e:
-            logger.error(f"Qloo /search request failed for '{entity_name}' with type {entity_type}: {e}")
+            # Other unexpected errors - log but continue
+            logger.debug(f"Qloo search error for '{entity_name}' type {entity_type}: {type(e).__name__}")
             continue
     
-    logger.warning(f"Could not find a Qloo entity for '{entity_name}' across all supported types.")
+    # Only log warning if we didn't have network issues
+    if network_error_count == 0:
+        logger.info(f"No Qloo entity found for '{entity_name}' across all types")
+    
     return None
 
 async def _get_tastes_for_entity(client: httpx.AsyncClient, qloo_id: str) -> Set[str]:

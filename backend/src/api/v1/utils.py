@@ -14,8 +14,9 @@ router = APIRouter()
 settings = get_settings()
 
 async def fetch_with_scraper(client: httpx.AsyncClient, url: str) -> httpx.Response:
-    if not settings.SCRAPER_API_KEY or settings.SCRAPER_API_KEY == "YOUR_SCRAPER_API_KEY_HERE":
-        logger.warning("ScraperAPI key not configured. Attempting direct request.")
+    """Fetch URL with ScraperAPI if available, otherwise direct request (silent fallback)."""
+    if not settings.SCRAPER_API_KEY or settings.SCRAPER_API_KEY == "":
+        # Silent fallback - no warning needed, this is expected behavior
         return await client.get(url, timeout=10)
     logger.info(f"Using ScraperAPI for URL: {url}")
     scraper_url = "http://api.scraperapi.com"
@@ -91,19 +92,33 @@ async def get_favicon(
     """
     Finds and redirects to the favicon for a given URL or brand name.
     Prioritizes brandName if both are provided.
+    Returns a fallback favicon if the real one cannot be fetched (graceful degradation).
     """
+    # Fallback favicon URL (generic icon)
+    FALLBACK_FAVICON = "https://www.google.com/s2/favicons?domain=example.com&sz=32"
+    
     if not brandName and not url:
         raise HTTPException(status_code=400, detail="Either 'url' or 'brandName' query parameter is required.")
+
+    # Validate inputs - reject invalid/undefined values
+    if brandName and (not brandName.strip() or brandName.lower() in ['undefined', 'null', 'none']):
+        logger.warning(f"Invalid brandName provided: '{brandName}', using fallback")
+        return RedirectResponse(url=FALLBACK_FAVICON)
+    
+    if url and (not url.strip() or url.lower() in ['undefined', 'null', 'none']):
+        logger.warning(f"Invalid URL provided: '{url}', using fallback")
+        return RedirectResponse(url=FALLBACK_FAVICON)
 
     final_url = url
     if brandName:
         logger.info(f"Initiating favicon search for brand: '{brandName}'")
         final_url = await find_official_website(brandName)
         if not final_url:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Could not find an official website for '{brandName}'.")
+            logger.warning(f"Could not find website for '{brandName}', using fallback")
+            return RedirectResponse(url=FALLBACK_FAVICON)
     
     if not final_url:
-        raise HTTPException(status_code=400, detail="Invalid URL provided.")
+        return RedirectResponse(url=FALLBACK_FAVICON)
 
     if not final_url.startswith('http'):
         final_url = 'https://' + final_url
@@ -116,10 +131,18 @@ async def get_favicon(
             favicon_url = await find_favicon_url(final_url, client)
             if favicon_url:
                 return RedirectResponse(url=favicon_url)
-            raise HTTPException(status_code=404, detail="Favicon not found for the discovered URL.")
+            # No favicon found - use fallback instead of error
+            logger.info(f"No favicon found for {final_url}, using fallback")
+            return RedirectResponse(url=FALLBACK_FAVICON)
+        except httpx.HTTPStatusError as e:
+            # 403, 404, etc - use fallback instead of crashing
+            logger.info(f"HTTP error {e.response.status_code} for {final_url}, using fallback")
+            return RedirectResponse(url=FALLBACK_FAVICON)
         except httpx.RequestError as e:
-            logger.warning(f"Could not fetch URL {final_url}: {e}")
-            raise HTTPException(status_code=400, detail=f"Could not fetch the provided URL: {e}")
+            # Network errors - use fallback
+            logger.info(f"Network error for {final_url}: {e}, using fallback")
+            return RedirectResponse(url=FALLBACK_FAVICON)
         except Exception as e:
-            logger.error(f"An unexpected error occurred while fetching favicon for {final_url}: {e}")
-            raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, detail="An internal error occurred.")
+            # Any other error - use fallback instead of 500
+            logger.warning(f"Unexpected error fetching favicon for {final_url}: {e}, using fallback")
+            return RedirectResponse(url=FALLBACK_FAVICON)
