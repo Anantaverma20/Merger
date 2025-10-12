@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { Report } from "@/types/report";
 import { DemoReportCard } from "@/components/global/DemoReportCard";
 import { AnimatePresence, motion } from "framer-motion";
+import { useCopilotReadable } from "@copilotkit/react-core";
 
 const DEMO_REPORT_TITLE = "Demo Report: Nike vs. Patagonia";
 const DEMO_DISMISS_KEY = "alloy_demo_dismissed";
@@ -51,6 +52,24 @@ export default function DashboardPage() {
         setIsPristine(true);
         router.push('/dashboard/reports');
     };
+
+    // Provide context to CopilotKit about the dashboard state and available reports
+    useCopilotReadable({
+        description: "Dashboard overview with available reports and system status. The user can create new cultural due diligence reports from this page by entering company names.",
+        value: {
+            page: "Dashboard",
+            available_reports: reports?.slice(0, 5).map(r => ({
+                id: r.id,
+                title: r.title,
+                companies: `${r.acquirer_brand} → ${r.target_brand}`,
+                score: r.analysis?.cultural_compatibility_score,
+                status: r.status,
+            })) || [],
+            total_reports: reports?.length || 0,
+            demo_report_available: !!demoReport,
+            user_action: isPristine ? "viewing_dashboard" : "creating_report",
+        },
+    });
 
     return (
         <div className="relative flex flex-col items-center justify-center min-h-[calc(100vh-8rem)] w-full transition-all duration-500 ease-in-out">
