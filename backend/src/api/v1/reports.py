@@ -38,7 +38,7 @@ class DraftReportResponse(SQLModel):
     id: uuid.UUID
     status: models.ReportStatus
     created_at: datetime
-    user_id: int
+    user_id: Optional[int] = None
 
 class ReportChatPayload(SQLModel):
     messages: List[Dict[str, str]]
@@ -142,21 +142,21 @@ async def synthesize_final_report(agent_data: dict) -> dict:
 # --- API Endpoints ---
 @router.post("/draft", response_model=DraftReportResponse, status_code=status.HTTP_201_CREATED)
 @rate_limiter(limit=30, seconds=60)
-async def create_draft_report(session: AsyncSession = Depends(get_session), current_user: models.User = Depends(get_current_user)):
-    logger.info(f"User {current_user.email} creating new draft report.")
-    new_report = models.Report(user_id=current_user.id, status=models.ReportStatus.DRAFT)
+async def create_draft_report(session: AsyncSession = Depends(get_session)):
+    logger.info("Creating new draft report (public access)")
+    new_report = models.Report(user_id=None, status=models.ReportStatus.DRAFT)  # No user required
     session.add(new_report)
     await session.commit()
     await session.refresh(new_report)
-    logger.success(f"Draft report {new_report.id} created for user {current_user.email}.")
+    logger.success(f"Draft report {new_report.id} created (public).")
     return new_report
 
 @router.post("/{report_id}/upload_context_file", response_model=FileUploadResponse)
 @rate_limiter(limit=30, seconds=60)
-async def upload_context_file(report_id: uuid.UUID, file: UploadFile = File(...), session: AsyncSession = Depends(get_session), current_user: models.User = Depends(get_current_user)):
+async def upload_context_file(report_id: uuid.UUID, file: UploadFile = File(...), session: AsyncSession = Depends(get_session)):
     report = await session.get(models.Report, report_id)
-    if not report or report.user_id != current_user.id:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Report not found or access denied.")
+    if not report:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Report not found.")
     extracted_text = await process_document_with_docling(file)
     report.extracted_file_context = extracted_text
     session.add(report)
@@ -165,7 +165,7 @@ async def upload_context_file(report_id: uuid.UUID, file: UploadFile = File(...)
 
 @router.post("/{report_id}/generate")
 @rate_limiter(limit=30, seconds=60)
-async def generate_full_report_stream(report_id: uuid.UUID, payload: ReportGeneratePayload, current_user: models.User = Depends(get_current_user)):
+async def generate_full_report_stream(report_id: uuid.UUID, payload: ReportGeneratePayload):
     
     async def event_generator() -> AsyncGenerator[str, None]:
         def format_sse_event(data: dict) -> str:
@@ -191,7 +191,7 @@ async def generate_full_report_stream(report_id: uuid.UUID, payload: ReportGener
         try:
             async with postgres_db.get_session() as session:
                 report_to_generate = await session.get(models.Report, report_id)
-                if not report_to_generate or report_to_generate.user_id != current_user.id or report_to_generate.status != models.ReportStatus.DRAFT:
+                if not report_to_generate or report_to_generate.status != models.ReportStatus.DRAFT:
                     error_data = json.dumps({'status': 'error', 'message': "Report not found or cannot be generated."})
                     yield f"data: {error_data}\n\n"
                     return
@@ -367,16 +367,16 @@ async def get_report(report_id: uuid.UUID, session: AsyncSession = Depends(get_s
 
 @router.delete("/{report_id}", status_code=status.HTTP_204_NO_CONTENT)
 @rate_limiter(limit=30, seconds=60)
-async def delete_report(report_id: uuid.UUID, session: AsyncSession = Depends(get_session), current_user: models.User = Depends(get_current_user)):
+async def delete_report(report_id: uuid.UUID, session: AsyncSession = Depends(get_session)):
     report_to_delete = await session.get(models.Report, report_id)
-    if not report_to_delete or report_to_delete.user_id != current_user.id: raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Report not found")
+    if not report_to_delete: raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Report not found")
     await session.delete(report_to_delete); await session.commit()
 
 @router.post("/{report_id}/chat", response_class=StreamingResponse)
 @rate_limiter(limit=30, seconds=60)
-async def chat_with_report(report_id: uuid.UUID, payload: ReportChatPayload, session: AsyncSession = Depends(get_session), current_user: models.User = Depends(get_current_user)):
+async def chat_with_report(report_id: uuid.UUID, payload: ReportChatPayload, session: AsyncSession = Depends(get_session)):
     report = await session.get(models.Report, report_id)
-    if not report or report.user_id != current_user.id: raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Report not found.")
+    if not report: raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Report not found.")
     
     async def stream_response():
         try:

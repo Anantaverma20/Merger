@@ -11,7 +11,6 @@ import {
   Search,
   PanelLeft,
   PlusCircle,
-  LogOut,
   CreditCard,
   LifeBuoy
 } from "lucide-react";
@@ -33,7 +32,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Logo } from "@/components/global/Logo";
-import { useAuth } from "./providers";
 import { CommandPalette } from "./CommandPalette";
 import { UserAvatar } from "./UserAvatar";
 
@@ -47,9 +45,6 @@ const mobileNavItems = [
 ];
 
 export function Header() {
-  const auth = useAuth();
-  const user = auth?.user || null;
-  const logout = auth?.logout || (() => {});
   const [isCommandOpen, setCommandOpen] = useState(false);
   const pathname = usePathname();
 
@@ -63,11 +58,6 @@ export function Header() {
     document.addEventListener("keydown", down);
     return () => document.removeEventListener("keydown", down);
   }, []);
-  
-  const displayName = useMemo(
-    () => user?.full_name || user?.email?.split('@')[0] || "Guest",
-    [user]
-  );
   return (
     <>
       <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b bg-background/95 backdrop-blur-md shadow-md dark:shadow-[0_4px_12px_rgba(0,0,0,0.3)] px-4 sm:px-6">
@@ -127,36 +117,20 @@ export function Header() {
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-               <Button variant="ghost" className="relative h-9 w-9 rounded-full"><UserAvatar user={user} /></Button>
+               <Button variant="ghost" className="relative h-9 w-9 rounded-full"><UserAvatar user={null} /></Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent className="w-64" align="end" forceMount>
+            <DropdownMenuContent className="w-56" align="end" forceMount>
                 <DropdownMenuLabel className="font-normal">
                     <div className="flex flex-col space-y-1">
-                        <p className="text-sm font-medium leading-none capitalize">{displayName}</p>
-                        <p className="text-xs leading-none text-muted-foreground">{user?.email}</p>
+                        <p className="text-sm font-medium leading-none">DealWitIt</p>
+                        <p className="text-xs leading-none text-muted-foreground">Cultural Due Diligence</p>
                     </div>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuGroup>
                     <DropdownMenuItem asChild><Link href="/dashboard/settings"><Settings className="mr-2 h-4 w-4" />Settings</Link></DropdownMenuItem>
-                    {/* <DropdownMenuItem asChild><Link href="/dashboard/billing"><CreditCard className="mr-2 h-4 w-4" />Billing</Link></DropdownMenuItem> */}
                     <DropdownMenuItem asChild><Link href="/dashboard/support"><LifeBuoy className="mr-2 h-4 w-4" />Support</Link></DropdownMenuItem>
                 </DropdownMenuGroup>
-                <DropdownMenuSeparator />
-                <DropdownMenuGroup>
-                    <DropdownMenuSub>
-                        <DropdownMenuSubTrigger><Users className="mr-2 h-4 w-4" /><span>Switch Organization</span></DropdownMenuSubTrigger>
-                        <DropdownMenuPortal><DropdownMenuSubContent>
-                                <DropdownMenuLabel>Acme Inc.</DropdownMenuLabel>
-                                <DropdownMenuItem>Stark Industries</DropdownMenuItem>
-                                <DropdownMenuItem>Wayne Enterprises</DropdownMenuItem>
-                                <DropdownMenuSeparator />
-                                <DropdownMenuItem><PlusCircle className="mr-2 h-4 w-4" /> Create New</DropdownMenuItem>
-                        </DropdownMenuSubContent></DropdownMenuPortal>
-                    </DropdownMenuSub>
-                </DropdownMenuGroup>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={logout}><LogOut className="mr-2 h-4 w-4" />Logout</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>

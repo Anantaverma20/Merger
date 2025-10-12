@@ -8,7 +8,6 @@ import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Textarea } from "../ui/textarea";
 import { toast } from "sonner";
-import { useAuth } from "./providers";
 import useSWRMutation from 'swr/mutation';
 import { motion, AnimatePresence } from "framer-motion";
 import { ScrollArea } from "../ui/scroll-area";
@@ -90,8 +89,7 @@ const QlooInsightsPanel = ({ insights, acquirer, target }: { insights: QlooInsig
 
 const SourceItem = ({ source }: { source: { url: string, title?: string }}) => {
     const domain = new URL(source.url).hostname?.replace('www.', '');
-    const auth = useAuth();
-    const apiUrl = auth?.apiUrl || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
     const faviconUrl = `${apiUrl}/api/v1/utils/favicon?url=${encodeURIComponent(source.url)}`;
     return (
         <Link href={source.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 group">
@@ -102,8 +100,7 @@ const SourceItem = ({ source }: { source: { url: string, title?: string }}) => {
 };
 
 const FaviconPreview = ({ url }: { url: string }) => {
-    const auth = useAuth();
-    const apiUrl = auth?.apiUrl || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
     const faviconUrl = `${apiUrl}/api/v1/utils/favicon?url=${encodeURIComponent(url)}`;
     return <Image src={faviconUrl} alt="favicon" width={16} height={16} className="rounded-full" unoptimized/>;
 }
@@ -143,10 +140,8 @@ const StepItem = ({ step }: { step: Step }) => {
 // --- MAIN COMPONENT ---
 export const PromptInputBox = React.forwardRef<HTMLDivElement, PromptInputBoxProps>(
   ({ onReportCreated, onPristineChange, className }, ref) => {
-    const auth = useAuth();
-    const accessToken = auth?.accessToken || null;
-    const apiUrl = auth?.apiUrl || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
-    const API_URL = apiUrl;
+    const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+    const accessToken = 'public'; // No auth required
 
     const [draftReportId, setDraftReportId] = useState<string | null>(null);
     const [acquirer, setAcquirer] = useState("");
@@ -168,12 +163,18 @@ export const PromptInputBox = React.forwardRef<HTMLDivElement, PromptInputBoxPro
     const isLoading = isCreatingDraft || isGenerating || uploadedFile?.status === 'uploading';
 
     useEffect(() => {
-        if (accessToken && !draftReportId && !isGenerating) {
+        if (!draftReportId && !isGenerating) {
             triggerDraft({ token: accessToken })
-                .then(data => setDraftReportId(data.id))
-                .catch(() => toast.error("Could not start a new session.", { description: "Please refresh the page." }));
+                .then(data => {
+                    console.log('Draft created:', data);
+                    setDraftReportId(data.id);
+                })
+                .catch((error) => {
+                    console.error('Draft creation failed:', error);
+                    toast.error("Could not start a new session.", { description: "Please refresh the page." });
+                });
         }
-    }, [accessToken, draftReportId, triggerDraft, isGenerating]);
+    }, [draftReportId, triggerDraft, isGenerating, accessToken]);
     
     useEffect(() => { onPristineChange(!acquirer && !target && !notes && !uploadedFile); }, [acquirer, target, notes, uploadedFile, onPristineChange]);
     useEffect(() => { if (scrollAreaRef.current) scrollAreaRef.current.scrollTo({ top: scrollAreaRef.current.scrollHeight, behavior: 'smooth' }); }, [logSteps, sources, qlooInsights]);
@@ -197,12 +198,19 @@ export const PromptInputBox = React.forwardRef<HTMLDivElement, PromptInputBoxPro
     };
 
     const handleSubmit = async () => {
-        if (!accessToken) {
-            toast.error("Authentication Required", { description: "Please log in to create reports." });
+        console.log('Submit attempt:', { isLoading, draftReportId, acquirerLength: acquirer.trim().length, targetLength: target.trim().length });
+        
+        if (!draftReportId) {
+            toast.error("Session Error", { description: "No draft session available. Please refresh the page." });
             return;
         }
-        if (isLoading || !draftReportId || acquirer.trim().length < 2 || target.trim().length < 2) {
+        
+        if (acquirer.trim().length < 2 || target.trim().length < 2) {
              toast.error("Invalid Input", { description: "Please provide full, official brand names."});
+            return;
+        }
+        
+        if (isLoading) {
             return;
         }
         setIsGenerating(true); setLogSteps([]); setSources([]); setQlooInsights(null); setIsCollapsibleOpen(true);

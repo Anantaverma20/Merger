@@ -25,7 +25,15 @@ import { Report } from "@/types/report";
 import useSWR from "swr";
 import { useCopilotReadable } from "@copilotkit/react-core";
 
-const fetcher = (url: string) => fetch(url).then((res) => res.json());
+const fetcher = (url: string) => {
+    const backendUrl = `http://localhost:8000${url}`;
+    return fetch(backendUrl).then((res) => {
+        if (!res.ok) {
+            throw new Error('Failed to fetch reports');
+        }
+        return res.json();
+    });
+};
 
 // --- Components ---
 const StatusBadge = ({ status }: { status: Report['status'] }) => {

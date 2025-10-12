@@ -1,3 +1,2 @@
-export { default } from "next-auth/middleware"
-
-export const config = { matcher: ["/dashboard/:path*"] }
+// Middleware disabled - no authentication required
+export const config = { matcher: [] }

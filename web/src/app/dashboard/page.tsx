@@ -13,7 +13,15 @@ import { useCopilotReadable } from "@copilotkit/react-core";
 const DEMO_REPORT_TITLE = "Demo Report: Nike vs. Patagonia";
 const DEMO_DISMISS_KEY = "alloy_demo_dismissed";
 
-const fetcher = (url: string) => fetch(url).then((res) => res.json());
+const fetcher = (url: string) => {
+    const backendUrl = `http://localhost:8000${url}`;
+    return fetch(backendUrl).then((res) => {
+        if (!res.ok) {
+            throw new Error('Failed to fetch reports');
+        }
+        return res.json();
+    });
+};
 
 export default function DashboardPage() {
     const router = useRouter();

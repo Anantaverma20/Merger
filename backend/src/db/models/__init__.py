@@ -61,9 +61,9 @@ class Report(SQLModel, table=True):
         default_factory=lambda: datetime.now(timezone.utc),
         sa_column=Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
     )
-    user_id: int = Field(foreign_key="user.id")
+    user_id: Optional[int] = Field(default=None, foreign_key="user.id", nullable=True)
 
-    user: "User" = SQLModelRelationship(sa_relationship=relationship("User", back_populates="reports"))
+    user: Optional["User"] = SQLModelRelationship(sa_relationship=relationship("User", back_populates="reports"))
     analysis: Optional["ReportAnalysis"] = SQLModelRelationship(sa_relationship=relationship("ReportAnalysis", back_populates="report", uselist=False, cascade="all, delete-orphan"))
     culture_clashes: List["CultureClash"] = SQLModelRelationship(sa_relationship=relationship("CultureClash", back_populates="report", cascade="all, delete-orphan"))
     untapped_growths: List["UntappedGrowth"] = SQLModelRelationship(sa_relationship=relationship("UntappedGrowth", back_populates="report", cascade="all, delete-orphan"))
@@ -172,7 +172,7 @@ class ReportRead(SQLModel):
     status: ReportStatus
     created_at: datetime
     updated_at: datetime
-    user_id: int
+    user_id: Optional[int]
     analysis: Optional[ReportAnalysisRead] = None
     culture_clashes: List[CultureClashRead] = []
     untapped_growths: List[UntappedGrowthRead] = []

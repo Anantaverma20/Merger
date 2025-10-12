@@ -15,11 +15,11 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# --- CORS Middleware ---
+# --- CORS Middleware (Fully Open for Public Access) ---
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.CORS_ORIGINS,
-    allow_credentials=True,
+    allow_origins=["*"],  # Allow all origins
+    allow_credentials=False,  # No credentials needed
     allow_methods=["*"],
     allow_headers=["*"],
 )
