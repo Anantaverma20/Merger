@@ -169,7 +169,9 @@ export const POST = async (req: NextRequest) => {
         },
       ],
     }),
-    serviceAdapter: new OpenAIAdapter(),
+    serviceAdapter: new OpenAIAdapter({ 
+      model: "gpt-4o-mini",
+    }),
     endpoint: "/api/copilotkit",
   });
 
