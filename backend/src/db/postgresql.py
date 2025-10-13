@@ -83,9 +83,8 @@ class PostgresDatabase:
 
     async def create_db_and_tables(self):
         """
-        Initializes database tables. For development, it drops and recreates tables
-        to ensure the schema is always in sync with the models. For production,
-        it creates tables if they don't exist, but does not perform migrations.
+        Initializes database tables. Creates tables if they don't exist.
+        Data persists across restarts - tables are never dropped automatically.
         """
         retries = 0
         last_error = None
@@ -96,17 +95,11 @@ class PostgresDatabase:
                     # Ensure the schema exists
                     await conn.execute(text(f"CREATE SCHEMA IF NOT EXISTS {self.schema}"))
                     
-                    # CORE FIX: In a dev environment, ensure schema is always up-to-date.
-                    if settings.ENVIRONMENT == "development":
-                        if settings.DEBUG:
-                            logger.info("DEV MODE: Refreshing database schema")
-                        await conn.run_sync(SQLModel.metadata.drop_all)
-
-                    # Create all tables. This is idempotent and will not
-                    # alter existing tables unless they were just dropped.
+                    # Create all tables if they don't exist (idempotent operation)
+                    # This will NOT drop existing tables or data
                     await conn.run_sync(SQLModel.metadata.create_all)
 
-                logger.success("Database schema verified and ready.")
+                logger.success("Database schema verified and ready. Data persists across restarts.")
                 return True
 
             except Exception as e:

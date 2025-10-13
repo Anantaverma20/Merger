@@ -20,15 +20,7 @@ async def lifespan(app: FastAPI):
 
     try:
         await postgres_db.create_db_and_tables()
-        logger.info("Database connection and tables verified.")
-
-        # CORE FIX: In development, after recreating the schema, the connection
-        # pool may contain stale connections with invalid prepared statement
-        # caches. Disposing the pool forces new, clean connections to be made.
-        if settings.ENVIRONMENT == "development":
-            if settings.DEBUG:
-                logger.info("DEV MODE: Refreshing connection pool")
-            await postgres_db.engine.dispose()
+        logger.success("Database connection verified. All data persists across restarts.")
 
     except Exception as e:
         logger.critical(f"Database connection failed: {e}")
