@@ -50,25 +50,38 @@ def chunk_text(text: str, chunk_size: int = 1000, overlap: int = 200) -> List[Di
 async def generate_embeddings(text_chunks: List[str]) -> List[List[float]]:
     """
     Generate embeddings for text chunks using sentence-transformers.
-    
+
     Args:
         text_chunks: List of text chunks
-        
+
     Returns:
         List of embedding vectors (384-dim)
     """
     try:
         logger.info(f"Generating embeddings for {len(text_chunks)} chunks")
-        
-        # TODO: Implement actual sentence-transformers integration
-        # For now, return mock embeddings
-        logger.warning("Embeddings generation not yet implemented - returning mock data")
-        
-        # Mock 384-dimensional embeddings
-        mock_embeddings = [[0.1] * 384 for _ in text_chunks]
-        
-        return mock_embeddings
-        
+
+        # Import sentence-transformers
+        try:
+            from sentence_transformers import SentenceTransformer
+
+            # Load lightweight model (384-dimensional embeddings)
+            model = SentenceTransformer('all-MiniLM-L6-v2')
+
+            # Generate embeddings
+            embeddings = model.encode(text_chunks, show_progress_bar=False)
+
+            # Convert to list format
+            embeddings_list = embeddings.tolist()
+
+            logger.success(f"Generated {len(embeddings_list)} embeddings")
+            return embeddings_list
+
+        except ImportError:
+            logger.warning("sentence-transformers not available - returning mock embeddings")
+            # Fallback to mock embeddings if library not installed
+            mock_embeddings = [[0.1] * 384 for _ in text_chunks]
+            return mock_embeddings
+
     except Exception as e:
         logger.error(f"Failed to generate embeddings: {e}")
         return []

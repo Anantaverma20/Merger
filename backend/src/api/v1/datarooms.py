@@ -19,6 +19,8 @@ from src.db import models
 from loguru import logger
 from pydantic import BaseModel
 from fastapi_simple_rate_limiter import rate_limiter
+from src.services.financial.document_processor import process_financial_document
+import asyncio
 
 router = APIRouter()
 
@@ -57,6 +59,22 @@ async def save_upload_file(upload_file: UploadFile, destination: Path) -> None:
     async with aiofiles.open(destination, 'wb') as out_file:
         content = await upload_file.read()
         await out_file.write(content)
+
+
+async def _process_document_background(document_id: str) -> None:
+    """Background task to process uploaded document."""
+    try:
+        # Create a new database session for background processing
+        async for session in get_session():
+            try:
+                await process_financial_document(document_id, session)
+            except Exception as e:
+                logger.error(f"Background processing failed for document {document_id}: {e}")
+            finally:
+                await session.close()
+            break  # Only need one iteration
+    except Exception as e:
+        logger.error(f"Failed to create session for background processing: {e}")
 
 
 # --- API Endpoints ---
@@ -221,11 +239,14 @@ async def upload_document(
         session.add(document)
         await session.commit()
         await session.refresh(document)
-        
+
         logger.success(f"Document uploaded: {document.id}")
-        
-        # TODO: Trigger async processing (Marker, LandingAI, embeddings)
-        
+
+        # Trigger async background processing
+        asyncio.create_task(
+            _process_document_background(str(document.id))
+        )
+
         return DocumentUploadResponse(
             id=document.id,
             filename=document.filename,
@@ -280,7 +301,7 @@ async def get_dataroom_metrics(
     )
     result = await session.execute(statement)
     documents = result.scalars().all()
-    
+
     all_metrics = []
     for doc in documents:
         if doc.metrics:
@@ -294,10 +315,50 @@ async def get_dataroom_metrics(
                 "current_ratio": doc.metrics.current_ratio,
                 "roe": doc.metrics.roe
             })
-    
+
     return {
         "dataroom_id": dataroom_id,
         "document_count": len(documents),
         "metrics": all_metrics
+    }
+
+
+@router.get("/{dataroom_id}/risk-flags")
+@rate_limiter(limit=30, seconds=60)
+async def get_dataroom_risk_flags(
+    dataroom_id: uuid.UUID,
+    session: AsyncSession = Depends(get_session)
+):
+    """Get all financial risk flags from documents in dataroom."""
+    statement = (
+        select(models.FinancialDocument)
+        .where(models.FinancialDocument.dataroom_id == dataroom_id)
+        .options(selectinload(models.FinancialDocument.risk_flags))
+    )
+    result = await session.execute(statement)
+    documents = result.scalars().all()
+
+    all_risk_flags = []
+    for doc in documents:
+        for flag in doc.risk_flags:
+            all_risk_flags.append({
+                "id": flag.id,
+                "document_id": doc.id,
+                "filename": doc.filename,
+                "risk_type": flag.risk_type,
+                "severity": flag.severity,
+                "description": flag.description,
+                "cited_source": flag.cited_source,
+                "created_at": flag.created_at
+            })
+
+    # Sort by severity (CRITICAL first)
+    severity_order = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}
+    all_risk_flags.sort(key=lambda x: severity_order.get(x["severity"], 4))
+
+    return {
+        "dataroom_id": dataroom_id,
+        "total_flags": len(all_risk_flags),
+        "risk_flags": all_risk_flags
     }
 

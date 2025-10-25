@@ -18,7 +18,8 @@ import {
   Sun,
   Laptop,
   LifeBuoy,
-  CreditCard
+  CreditCard,
+  FolderOpen
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Logo } from "@/components/global/Logo";
@@ -34,6 +35,7 @@ import {
 const mainNavItems = [
   { href: "/dashboard", icon: Home, label: "Dashboard" },
   { href: "/dashboard/reports", icon: FileText, label: "My Reports" },
+  { href: "/dashboard/datarooms", icon: FolderOpen, label: "Data Rooms" },
   { href: "/dashboard/team", icon: Users, label: "Team Members" },
 ];
 

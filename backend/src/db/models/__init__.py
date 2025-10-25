@@ -170,6 +170,7 @@ class FinancialDocument(SQLModel, table=True):
     markdown_content: Optional[str] = Field(default=None, sa_column=Column(TEXT))
     extracted_data: Optional[str] = Field(default=None, sa_column=Column(TEXT))  # JSON string
     processing_status: str = Field(default="pending", sa_column=Column(TEXT))  # pending, processing, completed, failed
+    financial_health_score: Optional[float] = Field(default=None)  # 0-100 score
     created_at: datetime = Field(
         default_factory=lambda: datetime.now(timezone.utc),
         sa_column=Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
@@ -191,17 +192,19 @@ class FinancialMetrics(SQLModel, table=True):
     __tablename__ = 'financialmetrics'
     id: Optional[int] = Field(default=None, primary_key=True)
     document_id: uuid.UUID = Field(sa_column=Column(UUID(as_uuid=True), ForeignKey("financialdocument.id")))
-    
+
     # Extracted Fields (Key financial data from ADE)
     revenue: Optional[float] = None
     ebitda: Optional[float] = None
+    net_income: Optional[float] = None
+    gross_profit: Optional[float] = None
     total_debt: Optional[float] = None
     shareholders_equity: Optional[float] = None
     operating_cash_flow: Optional[float] = None
     total_assets: Optional[float] = None
     current_assets: Optional[float] = None
     current_liabilities: Optional[float] = None
-    
+
     # Computed Ratios
     debt_to_equity_ratio: Optional[float] = None
     net_margin: Optional[float] = None
@@ -223,8 +226,10 @@ class DocumentChunk(SQLModel, table=True):
     document_id: uuid.UUID = Field(sa_column=Column(UUID(as_uuid=True), ForeignKey("financialdocument.id")))
     chunk_index: int
     content: str = Field(sa_column=Column(TEXT))
+    start_char: Optional[int] = None
+    end_char: Optional[int] = None
     embedding: Optional[str] = Field(default=None, sa_column=Column(TEXT))  # JSON array
-    
+
     document: "FinancialDocument" = SQLModelRelationship(sa_relationship=relationship("FinancialDocument", back_populates="chunks"))
 
 
