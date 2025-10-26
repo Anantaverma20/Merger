@@ -170,7 +170,6 @@ class FinancialDocument(SQLModel, table=True):
     markdown_content: Optional[str] = Field(default=None, sa_column=Column(TEXT))
     extracted_data: Optional[str] = Field(default=None, sa_column=Column(TEXT))  # JSON string
     processing_status: str = Field(default="pending", sa_column=Column(TEXT))  # pending, processing, completed, failed
-    financial_health_score: Optional[float] = Field(default=None)  # 0-100 score
     created_at: datetime = Field(
         default_factory=lambda: datetime.now(timezone.utc),
         sa_column=Column(DateTime(timezone=True), server_default=func.now(), nullable=False)

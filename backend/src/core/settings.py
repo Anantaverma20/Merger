@@ -11,6 +11,11 @@ class Settings(BaseSettings):
     ENVIRONMENT: str = "development"
     DEBUG: bool = True
     FAIL_FAST: bool = False
+    SECRET_KEY: str
+
+    # Authentication (Optional - currently not used)
+    GOOGLE_CLIENT_ID: str = ""
+    GOOGLE_CLIENT_SECRET: str = ""
 
     # AI APIs (Required for report generation)
     QLOO_API_KEY: str
@@ -18,6 +23,10 @@ class Settings(BaseSettings):
     GEMINI_MODEL_NAME: str = "gemini-2.5-pro"
     TAVILY_API_KEY: str
     SCRAPER_API_KEY: str = ""
+    LANDINGAI_API_KEY: str = ""  # Optional: For financial document field extraction
+
+    # CORS Configuration
+    CORS_ORIGINS: str = '["http://localhost:3000/"]'
 
     # Database
     POSTGRES_DATABASE_URL: str

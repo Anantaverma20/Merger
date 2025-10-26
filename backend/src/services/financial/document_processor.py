@@ -164,9 +164,8 @@ async def process_financial_document(
             risk_flags
         )
 
-        # Update document with final status and health score
+        # Update document with final status
         document.processing_status = "completed"
-        document.financial_health_score = financial_health_score
         await session.commit()
 
         logger.success(f"Document processing completed: {document_id}")
